@@ -1,0 +1,392 @@
+
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banana Buddy AI — Pro</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23f4c20d' d='M9 43c9 9 29 10 39-6 2-3 4-8 3-13-1-2-4-2-5 0-2 5-4 9-9 12-7 5-16 3-23-2-2-2-6-1-5 2 1 3 2 5 0 7z'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f7fbf7; --card:#fff; --ink:#263238; --muted:#5f6b6b; --brand:#2e7d32;
+  --brand-2:#66bb6a; --warn:#ff9800; --bad:#e53935; --good:#2e7d32; --border:#dfe7df;
+}
+body.dark{ --bg:#0f1412; --card:#121a16; --ink:#edf3ef; --muted:#b2beb7; --brand:#8de370; --brand-2:#9ef09a; --border:#2a342d;}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu}
+header{position:sticky;top:0;z-index:30;background:linear-gradient(90deg,var(--brand),var(--brand-2));color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+header h1{font-size:18px;margin:0;white-space:nowrap}
+header .spacer{flex:1}
+header button{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:#fff;padding:8px 10px;border-radius:10px;cursor:pointer}
+.container{max-width:980px;margin:16px auto;padding:0 16px 40px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.tab{border:1px solid var(--border);background:var(--card);padding:10px 12px;border-radius:12px;cursor:pointer;user-select:none}
+.tab.active{background:var(--brand);border-color:transparent;color:#fff}
+.grid{display:grid;gap:14px}
+@media(min-width:900px){ .grid.cols-3{grid-template-columns:repeat(3,1fr);} .grid.cols-2{grid-template-columns:repeat(2,1fr);} }
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.card h3{margin:0 0 8px 0;font-size:16px}
+.small{font-size:12px;color:var(--muted)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+input,select,button,textarea{border:1px solid var(--border);background:var(--card);color:var(--ink);padding:10px;border-radius:10px}
+input[type=date],input[type=number],input[type=text],select,textarea{width:100%}
+button.primary{background:var(--brand);color:#fff;border-color:transparent}
+button.ghost{background:transparent}
+.badge{display:inline-flex;gap:6px;align-items:center;border-radius:999px;padding:6px 10px;border:1px solid var(--border);background:var(--card)}
+.progress{height:10px;background:#e6efe6;border-radius:999px;overflow:hidden;border:1px solid var(--border)}
+.progress > span{display:block;height:100%;background:var(--brand);}
+.alert{padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:#fff6e2;color:#5d3b00;margin-bottom:10px}
+.alert.good{background:#e8f5e9;color:#0b4b18}
+.alert.bad{background:#ffebee;color:#5a1212}
+.table{width:100%;border-collapse:collapse;margin-top:10px}
+.table th,.table td{border-bottom:1px solid var(--border);padding:8px 6px;text-align:left}
+.table th{color:var(--muted);font-weight:600}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+canvas{width:100%;height:340px;background:var(--card);border:1px solid var(--border);border-radius:12px}
+.footerNote{margin-top:18px;color:var(--muted);font-size:12px}
+.kbd{border:1px solid var(--border);border-bottom-width:3px;padding:2px 6px;border-radius:8px;background:var(--card)}
+</style>
+</head>
+<body>
+<header>
+  <div style="font-size:22px">🍌</div><h1>Banana Buddy AI — Pro</h1>
+  <div class="spacer"></div>
+  <button id="toggleDark">🌙 Modo</button>
+</header>
+
+<div class="container">
+
+  <div id="top-alerts"></div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="status">Estado</div>
+    <div class="tab" data-tab="growth">Crescimento</div>
+    <div class="tab" data-tab="weather">Clima</div>
+    <div class="tab" data-tab="settings">Definições</div>
+  </div>
+
+  <!-- STATUS -->
+  <section id="tab-status">
+    <div class="grid cols-3">
+      <div class="card">
+        <h3>Condições de Hoje</h3>
+        <div id="now"></div>
+        <div class="small" id="today-summary"></div>
+      </div>
+      <div class="card">
+        <h3>Previsão de Flor/Fruto</h3>
+        <div class="row" id="ff-dates"></div>
+        <div class="small" id="ff-confidence"></div>
+        <div class="progress" title="Progresso até floração">
+          <span id="flowerProgress" style="width:0%"></span>
+        </div>
+        <div class="small">Progresso até floração</div>
+      </div>
+      <div class="card">
+        <h3>Ações Sugeridas</h3>
+        <div id="actions"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Próximos 7 dias</h3>
+      <div id="forecast-cards" class="grid cols-3"></div>
+    </div>
+  </section>
+
+  <!-- GROWTH -->
+  <section id="tab-growth" style="display:none">
+    <div class="grid cols-2">
+      <div class="card">
+        <h3>Adicionar Registo</h3>
+        <div class="controls">
+          <label>Data <input type="date" id="logDate"></label>
+          <label>Altura (cm) <input type="number" id="logHeight" step="0.1"></label>
+          <label>Folhas <input type="number" id="logLeaves"></label>
+          <label>Notas <input type="text" id="logNotes"></label>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="primary" onclick="addLog()">Adicionar</button>
+          <button class="ghost" onclick="exportData()">Exportar</button>
+          <input type="file" id="importFile" accept="application/json" style="display:none">
+          <button class="ghost" onclick="document.getElementById('importFile').click()">Importar</button>
+        </div>
+        <div class="footerNote">Dica: toque <span class="kbd">Exportar</span> para guardar backup e usar noutro dispositivo.</div>
+      </div>
+      <div class="card">
+        <h3>Gráfico</h3>
+        <div class="row">
+          <label class="badge"><input type="checkbox" id="showHeight" checked onchange="renderChart()"> Altura</label>
+          <label class="badge"><input type="checkbox" id="showLeaves" checked onchange="renderChart()"> Folhas</label>
+        </div>
+        <canvas id="growthChart" height="340"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Histórico</h3>
+      <table class="table" id="growthTable">
+        <thead><tr><th>Data</th><th>Altura (cm)</th><th>Δ Altura</th><th>Folhas</th><th>Notas</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- WEATHER -->
+  <section id="tab-weather" style="display:none">
+    <div class="grid cols-2">
+      <div class="card">
+        <h3>Ansiães — Agora</h3>
+        <div id="nowDetail"></div>
+      </div>
+      <div class="card">
+        <h3>Indicadores</h3>
+        <div id="indicators" class="row" style="flex-wrap:wrap;gap:8px"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Previsão 7 dias</h3>
+      <div id="forecastTable"></div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" style="display:none">
+    <div class="grid cols-2">
+      <div class="card">
+        <h3>Dados da Planta</h3>
+        <label>Data de Plantio <input type="date" id="plantDate"></label>
+        <label>Variedade <input type="text" id="variety" placeholder="Dwarf Cavendish, Prata..."></label>
+        <label>Estágio
+          <select id="growthStage">
+            <option value="young">Jovem</option>
+            <option value="established">Estabelecida</option>
+            <option value="flowering">Florindo</option>
+            <option value="fruiting">Frutificando</option>
+          </select>
+        </label>
+        <label>Mulch <select id="mulchStatus"><option value="yes">Sim</option><option value="no">Não</option></select></label>
+        <div class="row" style="margin-top:10px">
+          <button class="primary" onclick="saveSettings()">Guardar</button>
+          <button class="ghost" onclick="resetAll()">Repor</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Últimos Cuidados</h3>
+        <label>Última Fertilização <input type="date" id="lastFertilization"></label>
+        <label>Última Rega <input type="date" id="lastWatering"></label>
+        <button class="primary" onclick="saveCare()" style="margin-top:10px">Guardar</button>
+        <div class="footerNote">As previsões de ações têm em conta estes registos.</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="footerNote">Feito para Ansiães. Fonte meteorológica: Open‑Meteo.</div>
+</div>
+
+<script>
+/* ---------- Theme ---------- */
+const themeKey='bb_theme';
+document.getElementById('toggleDark').onclick=()=>{
+  document.body.classList.toggle('dark');
+  localStorage.setItem(themeKey, document.body.classList.contains('dark')?'dark':'light');
+};
+if(localStorage.getItem(themeKey)==='dark'){ document.body.classList.add('dark'); }
+
+/* ---------- Tabs ---------- */
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  const id=t.dataset.tab;
+  document.querySelectorAll('section[id^="tab-"]').forEach(s=>s.style.display='none');
+  document.getElementById('tab-'+id).style.display='block';
+});
+
+/* ---------- Storage ---------- */
+let growthLogs = JSON.parse(localStorage.getItem('growthLogs') || '[]');
+function saveSettings(){
+  ['plantDate','variety','growthStage','mulchStatus'].forEach(id=>localStorage.setItem(id, document.getElementById(id).value));
+  alert('Definições guardadas');
+  refreshFF();
+}
+function saveCare(){
+  ['lastFertilization','lastWatering'].forEach(id=>localStorage.setItem(id, document.getElementById(id).value));
+  alert('Cuidados guardados');
+}
+function resetAll(){
+  if(confirm('Apagar todos os dados locais?')){
+    localStorage.clear(); growthLogs=[]; renderLogs(); renderChart(); applySettings();
+  }
+}
+function applySettings(){
+  ['plantDate','variety','growthStage','mulchStatus','lastFertilization','lastWatering'].forEach(id=>{
+    const v=localStorage.getItem(id)||''; const el=document.getElementById(id); if(el) el.value=v;
+  });
+}
+applySettings();
+
+/* ---------- Growth Log ---------- */
+function renderLogs(){
+  const tbody=document.querySelector('#growthTable tbody'); tbody.innerHTML='';
+  growthLogs.sort((a,b)=>new Date(a.date)-new Date(b.date));
+  for(let i=growthLogs.length-1;i>=0;i--){
+    const log=growthLogs[i];
+    let delta=''; if(i<growthLogs.length-1){ const prev=parseFloat(growthLogs[i+1].height)||0; const curr=parseFloat(log.height)||0; delta=(curr-prev).toFixed(1); if(delta>=0) delta='+'+delta; }
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${log.date}</td><td>${log.height||''}</td><td>${delta}</td><td>${log.leaves||''}</td><td>${log.notes||''}</td>
+    <td><button class="ghost" onclick="delLog(${i})">Eliminar</button></td>`;
+    tbody.appendChild(tr);
+  }
+}
+function addLog(){
+  const date=logDate.value; if(!date) return alert('Data obrigatória');
+  growthLogs.push({date, height:logHeight.value, leaves:logLeaves.value, notes:logNotes.value});
+  localStorage.setItem('growthLogs', JSON.stringify(growthLogs)); renderLogs(); renderChart();
+}
+function delLog(i){ growthLogs.splice(i,1); localStorage.setItem('growthLogs', JSON.stringify(growthLogs)); renderLogs(); renderChart(); }
+function exportData(){
+  const blob=new Blob([JSON.stringify({growthLogs,settings:{
+    plantDate:plantDate.value,variety:variety.value,growthStage:growthStage.value,mulchStatus:mulchStatus.value,lastFertilization:lastFertilization.value,lastWatering:lastWatering.value
+  }},null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='banana-buddy-backup.json'; a.click();
+}
+document.getElementById('importFile').addEventListener('change', evt=>{
+  const file=evt.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const data=JSON.parse(reader.result);
+      if(data.growthLogs) { growthLogs=data.growthLogs; localStorage.setItem('growthLogs', JSON.stringify(growthLogs)); }
+      if(data.settings){ Object.entries(data.settings).forEach(([k,v])=>localStorage.setItem(k,v||'')); applySettings(); }
+      renderLogs(); renderChart();
+    }catch(e){ alert('Ficheiro inválido'); }
+  };
+  reader.readAsText(file);
+});
+
+/* ---------- Chart ---------- */
+function renderChart(){
+  const canvas=document.getElementById('growthChart'); const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const showH=showHeight.checked, showL=showLeaves.checked;
+  const logs=[...growthLogs].sort((a,b)=>new Date(a.date)-new Date(b.date));
+  if(logs.length<2) return;
+  const dates=logs.map(l=>new Date(l.date)); const hts=logs.map(l=>parseFloat(l.height)||0); const lvs=logs.map(l=>parseInt(l.leaves)||0);
+  const minD=dates[0], maxD=dates[dates.length-1]; const pad=50;
+  const minH=Math.min(...hts), maxH=Math.max(...hts); const minL=Math.min(...lvs), maxL=Math.max(...lvs);
+  const x= d=> ((d-minD)/(maxD-minD))*(canvas.width-pad*2)+pad;
+  const yH= v=> canvas.height - ((v-minH)/Math.max(1,(maxH-minH)))*(canvas.height-70) - 40;
+  const yL= v=> canvas.height - ((v-minL)/Math.max(1,(maxL-minL)))*(canvas.height-70) - 40;
+  // grid + axes
+  ctx.strokeStyle=getComputedStyle(document.body).getPropertyValue('--border'); ctx.beginPath();
+  for(let i=0;i<=5;i++){ const gy=40+i*((canvas.height-70)/5); ctx.moveTo(pad,gy); ctx.lineTo(canvas.width-pad,gy); }
+  ctx.stroke();
+  ctx.strokeStyle=getComputedStyle(document.body).getPropertyValue('--ink'); ctx.beginPath(); ctx.moveTo(pad,30); ctx.lineTo(pad,canvas.height-40); ctx.lineTo(canvas.width-pad,canvas.height-40); ctx.stroke();
+  // labels
+  ctx.fillStyle=getComputedStyle(document.body).getPropertyValue('--ink'); ctx.textAlign='center';
+  const step=Math.max(1, Math.floor(dates.length/6)); for(let i=0;i<dates.length;i+=step){ ctx.fillText(dates[i].toLocaleDateString('pt-PT'), x(dates[i]), canvas.height-20); }
+  ctx.textAlign='right'; for(let i=0;i<=5;i++){ const v=minH+i*((maxH-minH)/5); ctx.fillText((isFinite(v)?v.toFixed(0):0)+'cm', pad-6, yH(v)+4); }
+  ctx.textAlign='left'; for(let i=0;i<=5;i++){ const v=minL+i*((maxL-minL)/5); ctx.fillText((isFinite(v)?v:0)+' folhas', canvas.width-pad+6, yL(v)+4); }
+  // lines
+  if(showH){ ctx.strokeStyle='#43a047'; ctx.beginPath(); hts.forEach((v,i)=>{ const xx=x(dates[i]), yy=yH(v); if(i===0) ctx.moveTo(xx,yy); else ctx.lineTo(xx,yy);}); ctx.stroke(); }
+  if(showL){ ctx.strokeStyle='#1e88e5'; ctx.beginPath(); lvs.forEach((v,i)=>{ const xx=x(dates[i]), yy=yL(v); if(i===0) ctx.moveTo(xx,yy); else ctx.lineTo(xx,yy);}); ctx.stroke(); }
+}
+
+/* ---------- Weather & Predictions ---------- */
+const LAT=41.2667, LON=-7.9667;
+async function loadWeather(){
+  try{
+    const url=`https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,relative_humidity_2m_max,windspeed_10m_max&current_weather=true&timezone=auto`;
+    const res=await fetch(url); const data=await res.json();
+    const cw=data.current_weather||{};
+    now.innerHTML=`<div class="row"><span class="badge">🌡️ ${cw.temperature}°C</span><span class="badge">💨 ${cw.windspeed} km/h</span><span class="badge">🧭 ${cw.winddirection}°</span></div>`;
+    nowDetail.textContent=`${cw.temperature}°C, vento ${cw.windspeed} km/h, direção ${cw.winddirection}°. Última atualização ${new Date(cw.time).toLocaleString('pt-PT')}`;
+    todaySummary(data);
+    render7Day(data);
+    advise(data);
+    refreshFF(data);
+  }catch(e){
+    document.getElementById('top-alerts').innerHTML=`<div class="alert bad">Falha ao obter clima. Ligue a internet e recarregue.</div>`;
+  }
+}
+function todaySummary(data){
+  const i=0; // today index
+  const tmax=data.daily.temperature_2m_max[i], tmin=data.daily.temperature_2m_min[i], rain=data.daily.precipitation_sum[i], hum=data.daily.relative_humidity_2m_max[i];
+  today-summary.innerHTML=''; // placeholder for potential extra
+}
+function render7Day(data){
+  // status tab cards
+  const fc=document.getElementById('forecast-cards'); fc.innerHTML='';
+  data.daily.time.forEach((d,idx)=>{
+    const el=document.createElement('div'); el.className='card';
+    el.innerHTML=`<div class="row" style="justify-content:space-between"><div><strong>${new Date(d).toLocaleDateString('pt-PT',{weekday:'short', day:'2-digit', month:'2-digit'})}</strong></div><div class="small">Vento ${data.daily.windspeed_10m_max[idx]} km/h</div></div>
+    <div class="row"><span class="badge">Máx ${data.daily.temperature_2m_max[idx]}°C</span><span class="badge">Min ${data.daily.temperature_2m_min[idx]}°C</span><span class="badge">🌧 ${data.daily.precipitation_sum[idx]}mm</span><span class="badge">💧 ${data.daily.relative_humidity_2m_max[idx]}%</span></div>`;
+    fc.appendChild(el);
+  });
+  // weather tab table
+  const tbl=document.getElementById('forecastTable');
+  let html=`<table class="table"><thead><tr><th>Dia</th><th>Máx</th><th>Min</th><th>Chuva</th><th>Hum.</th><th>Vento</th></tr></thead><tbody>`;
+  data.daily.time.forEach((d,i)=>{
+    html+=`<tr><td>${d}</td><td>${data.daily.temperature_2m_max[i]}°C</td><td>${data.daily.temperature_2m_min[i]}°C</td><td>${data.daily.precipitation_sum[i]}mm</td><td>${data.daily.relative_humidity_2m_max[i]}%</td><td>${data.daily.windspeed_10m_max[i]} km/h</td></tr>`;
+  });
+  html+='</tbody></table>'; tbl.innerHTML=html;
+  // indicators
+  const ind=document.getElementById('indicators'); ind.innerHTML='';
+  const avgMax=(arr)=> (arr.reduce((a,b)=>a+b,0)/arr.length).toFixed(1);
+  ind.appendChild(badge(`Temp. média máx: ${avgMax(data.daily.temperature_2m_max)}°C`));
+  ind.appendChild(badge(`Chuva total: ${data.daily.precipitation_sum.reduce((a,b)=>a+b,0).toFixed(1)}mm`));
+  ind.appendChild(badge(`Humidade média máx: ${avgMax(data.daily.relative_humidity_2m_max)}%`));
+  function badge(text){ const s=document.createElement('span'); s.className='badge'; s.textContent=text; return s; }
+}
+function advise(data){
+  const i=0; const tmax=data.daily.temperature_2m_max[i], rainNext2=(data.daily.precipitation_sum[0]||0)+(data.daily.precipitation_sum[1]||0);
+  const windMax=data.daily.windspeed_10m_max[0];
+  const alerts=document.getElementById('top-alerts'); alerts.innerHTML='';
+  const actions=document.getElementById('actions'); actions.innerHTML='';
+  if(rainNext2<2){ alerts.innerHTML+=`<div class="alert">💧 Pouca chuva prevista (48h) — considere regar.</div>`; actions.innerHTML+=`• Rega leve hoje à tarde (evitar horas de maior calor).<br>`; }
+  if(tmax<15){ alerts.innerHTML+=`<div class="alert bad">🥶 Frio — crescimento pode abrandar. Proteja com cobertura.</div>`; }
+  if(tmax>32){ alerts.innerHTML+=`<div class="alert">🔥 Calor intenso — aumentar rega e mulching.</div>`; actions.innerHTML+=`• Rega extra ao fim do dia; renovar mulch seco.<br>`; }
+  if(windMax>40){ alerts.innerHTML+=`<div class="alert bad">🌬️ Vento forte — considerar estacar/proteger.</div>`; }
+}
+
+/* ---------- Flower/Fruit predictions with confidence ---------- */
+function refreshFF(data){
+  const pd=localStorage.getItem('plantDate'); const ff=document.getElementById('ff-dates'); const conf=document.getElementById('ff-confidence');
+  ff.innerHTML=''; conf.textContent='';
+  if(!pd){ ff.innerHTML='<span class="small">Defina a data de plantio em Definições.</span>'; return; }
+  const planting=new Date(pd);
+  let flowering=new Date(planting); flowering.setMonth(flowering.getMonth()+9);
+  let fruiting=new Date(planting); fruiting.setMonth(fruiting.getMonth()+12);
+  // climate adjustment using last 7 days vs 3y avg
+  if(data){
+    const tMax=data.daily.temperature_2m_max.slice(0,7), rain=data.daily.precipitation_sum.slice(0,7);
+    const currAvg=(tMax.reduce((a,b)=>a+b,0)/tMax.length)||0;
+    // crude reference using the same series as proxy (no historical endpoint here in single file)
+    const ref=26; // nominal optimal
+    let shift=0;
+    if(currAvg>ref) shift-=Math.min(14,(currAvg-ref)*1.5);
+    if(currAvg<ref) shift+=Math.min(14,(ref-currAvg)*1.5);
+    const rainSum=rain.reduce((a,b)=>a+b,0);
+    if(rainSum<5) shift+=3; if(rainSum>30) shift-=3;
+    flowering.setDate(flowering.getDate()+Math.round(shift));
+    fruiting.setDate(fruiting.getDate()+Math.round(shift));
+    // confidence by similarity to nominal
+    const tempDiff=Math.abs(currAvg-ref);
+    let label='Média', cls=''; if(tempDiff<1) {label='Alta'; cls='good'} else if(tempDiff>4){label='Baixa'; cls='bad'}
+    conf.innerHTML=`<span class="badge ${cls}">Confiança: ${label}</span>`;
+  }
+  const pill=(emoji,text)=>`<span class="badge">${emoji} ${text}</span>`;
+  ff.innerHTML = pill('🌼', flowering.toLocaleDateString('pt-PT')) + ' ' + pill('🍌', fruiting.toLocaleDateString('pt-PT'));
+  // progress to flowering
+  const totalDays=Math.max(1,(flowering-planting)/(1000*3600*24));
+  const goneDays=Math.max(0,(Date.now()-planting)/(1000*3600*24));
+  const pct=Math.min(100, Math.max(0, (goneDays/totalDays)*100 ));
+  document.getElementById('flowerProgress').style.width = pct.toFixed(1)+'%';
+}
+
+/* ---------- Boot ---------- */
+function boot(){
+  renderLogs(); renderChart(); loadWeather();
+}
+boot();
+</script>
+</body>
+</html>
